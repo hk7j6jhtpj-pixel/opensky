@@ -1,6 +1,7 @@
 // Linux input is deliberately unprivileged. Never interpolate a prompt into a shell.
 const { execFile, spawn } = require("node:child_process");
 const { homedir } = require("node:os");
+const { checkTyped } = require("./typed-text");
 
 function run(file, args, stdin) {
   return new Promise((resolve, reject) => {
@@ -197,6 +198,7 @@ function linux(env = process.env, exec = run) {
     },
     async type(text) {
       supported();
+      checkTyped(text);
       if (hypr) await exec("wtype", ["-"], text);
       else await exec("xdotool", ["type", "--delay", "0", "--file", "-"], text);
     },

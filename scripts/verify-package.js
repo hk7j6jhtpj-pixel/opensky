@@ -38,6 +38,7 @@ module.exports = async ({
     "/app/bar-bounds.js",
     "/app/gateway-url.js",
     "/app/chat-stream.js",
+    "/app/typed-text.js",
     "/app/controls/worker.js",
     "/app/controls/review-preload.js",
     "/app/controls/review.html",
