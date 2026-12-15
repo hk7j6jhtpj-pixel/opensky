@@ -1,5 +1,6 @@
 const { quickCommand } = require("./languages");
 const { shortcut } = require("./shortcuts");
+const { checkTyped } = require("./typed-text");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
 const programs = {
   calendar: ["Calendar", "outlookcal:"],
@@ -153,7 +154,8 @@ const tool = {
               type: "string",
               description:
                 "Literal typing, label, shortcut or app name: " +
-                appNames.join(", "),
+                appNames.join(", ") +
+                ". Typing is one line with no control characters; send Enter as a separate press step.",
             },
             dy: {
               type: "integer",
@@ -180,6 +182,7 @@ function validate(steps) {
       (typeof s.text !== "string" || !s.text || s.text.length > 5000)
     )
       throw Error("Invalid text");
+    if (a === "type") checkTyped(s.text);
     if (a === "open") {
       const name = appName(s.text);
       if (!appNames.includes(name)) throw Error("Unsupported app");

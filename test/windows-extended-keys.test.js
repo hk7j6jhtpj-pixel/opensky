@@ -77,3 +77,11 @@ test("Windows marks navigation keys as extended so Shift survives Num Lock", () 
   for (const { vk, flags } of events())
     assert.ok(vk === 0 && (flags === 4 || flags === 6));
 });
+
+test("Windows typing sends nothing for a hidden Enter or bidi override", () => {
+  for (const text of ["dir\r\n", "‮abc"])
+    assert.throws(() => driver.type(text));
+  assert.deepEqual(events(), []);
+  driver.type("ok");
+  assert.equal(events().length, 4);
+});

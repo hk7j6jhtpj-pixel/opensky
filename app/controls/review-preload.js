@@ -9,6 +9,7 @@ ipcRenderer.once("proposal", async (_, data) => {
     "title",
     "action",
     "details",
+    "count",
     "shortcut",
     "allow",
     "cancel",
@@ -43,10 +44,30 @@ ipcRenderer.once("proposal", async (_, data) => {
       return;
     }
   }
-  ipcRenderer.send("opensky:painted");
+  // Long text stays blocked until its last line has been on screen.
+  const details = document.getElementById("details");
+  const allow = document.getElementById("allow");
+  const hint = document.getElementById("scroll");
+  const seen = () =>
+    details.scrollTop + details.clientHeight >= details.scrollHeight - 2;
+  const shown = seen();
+  if (!shown) {
+    allow.disabled = true;
+    hint.textContent = data.scroll;
+    const check = () => {
+      if (!seen()) return;
+      details.removeEventListener("scroll", check);
+      allow.disabled = false;
+      hint.textContent = "";
+      ipcRenderer.send("opensky:scrolled");
+    };
+    details.addEventListener("scroll", check);
+  }
+  ipcRenderer.send("opensky:painted", shown);
   for (const id of ["allow", "cancel"]) {
     document.getElementById(id).onclick = (event) => {
-      if (event.isTrusted) ipcRenderer.send("opensky:review", id === "allow");
+      if (event.isTrusted && !event.currentTarget.disabled)
+        ipcRenderer.send("opensky:review", id === "allow");
     };
   }
 });

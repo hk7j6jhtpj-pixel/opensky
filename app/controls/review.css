@@ -44,7 +44,18 @@ main {
   overflow: auto;
   overflow-wrap: anywhere;
   line-height: 20px;
-  max-height: 95px;
+  max-height: 160px;
+  flex: none;
+}
+small {
+  color: #afbed6;
+  font: 12px system-ui;
+}
+small:has(span:empty + span:empty) {
+  display: none;
+}
+#scroll {
+  color: #ffd27a;
 }
 #preview {
   object-fit: contain;
@@ -78,4 +89,9 @@ kbd {
 }
 button:hover {
   filter: brightness(120%);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: none;
 }

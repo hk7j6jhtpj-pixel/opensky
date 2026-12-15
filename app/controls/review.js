@@ -6,6 +6,7 @@ const {
   screen,
   nativeImage,
 } = require("electron");
+const { visibleText } = require("../typed-text");
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
@@ -73,7 +74,13 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
       ? step.seconds + " s"
       : step.action === "copy_region"
         ? tr("Replace the clipboard with a screenshot")
-        : step.text;
+        : step.action === "type"
+          ? visibleText(step.text)
+          : step.text;
+  const count =
+    step.action === "type"
+      ? tr("{count} characters", { count: [...step.text].length })
+      : "";
   const action = tr(
     {
       click: "Click",
@@ -102,6 +109,8 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
       )
       .toDataURL();
   }
+  // Typed text gets room for about 8 lines.
+  const tall = step.action === "type" ? 364 : 284;
   return new Promise((resolve) => {
     const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
     const panel = new BrowserWindow({
@@ -112,9 +121,9 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
       skipTaskbar: true,
       alwaysOnTop: true,
       width: 398,
-      height: 284,
+      height: tall,
       x: Math.round(x + width / 2 - 199),
-      y: Math.round(y + height / 2 - 142),
+      y: Math.round(y + (height - tall) / 2),
       backgroundColor: "#151b28",
       webPreferences: {
         sandbox: true,
@@ -129,10 +138,9 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
     const respond = (event, allow) => {
       if (trusted(event)) finish(allow === true);
     };
-    const painted = (event) => {
-      if (!trusted(event) || ready || pending !== panel) return;
-      panel.showInactive();
-      ready = true;
+    // Allow, by button or shortcut, only once every line has been on screen.
+    const arm = () => {
+      if (registered) return;
       registered = globalShortcut.register(shortcut, () => finish(true));
       if (registered)
         panel.webContents.send(
@@ -140,8 +148,21 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
           process.platform === "darwin" ? "⌘ ⇧ ↵" : "Ctrl + Shift + Enter",
         );
     };
+    const painted = (event, shown) => {
+      if (!trusted(event) || ready || pending !== panel) return;
+      panel.showInactive();
+      ready = true;
+      seen = shown === true;
+      if (seen) arm();
+    };
+    const scrolled = (event) => {
+      if (!trusted(event) || !ready || seen || pending !== panel) return;
+      seen = true;
+      arm();
+    };
     let registered = false,
-      ready = false;
+      ready = false,
+      seen = false;
     const finish = (answer = false) => {
       if (pending !== panel) return;
       pending = null;
@@ -149,9 +170,10 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
       signal.removeEventListener("abort", cancel);
       ipcMain.off("opensky:review", respond);
       ipcMain.off("opensky:painted", painted);
+      ipcMain.off("opensky:scrolled", scrolled);
       if (registered) globalShortcut.unregister(shortcut);
       if (!panel.isDestroyed()) panel.destroy();
-      resolve(answer && ready && !signal.aborted);
+      resolve(answer && ready && seen && !signal.aborted);
     };
     const cancel = () => finish(false);
     pending = panel;
@@ -160,6 +182,7 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
     signal.addEventListener("abort", cancel, { once: true });
     ipcMain.on("opensky:review", respond);
     ipcMain.on("opensky:painted", painted);
+    ipcMain.on("opensky:scrolled", scrolled);
     panel.webContents.once("preload-error", cancel);
     panel.on("closed", cancel);
     panel.webContents.once("render-process-gone", cancel);
@@ -176,6 +199,8 @@ function approve({ step, item, frame, signal }, tr, locale = "en") {
           locale,
           action,
           details,
+          count,
+          scroll: tr("Scroll to the end to allow."),
           picture,
           marker,
           shortcut: "",

@@ -1,6 +1,7 @@
 // Bind once. No shell or helper process on the input path.
 const ffi = require("koffi");
 const { windowsTyping } = require("./input-guard");
+const { checkTyped } = require("./typed-text");
 const mac = process.platform === "darwin";
 const keys = {
   enter: [36, 13],
@@ -147,6 +148,9 @@ function windows() {
   };
 }
 const driver = mac ? quartz() : windows();
+// Second lock behind validate: no newline or hidden character reaches the OS.
+const send = driver.type;
+driver.type = (value) => send(checkTyped(value));
 driver.press = (value) => {
   const chord = value
     .toLowerCase()
